@@ -1,0 +1,970 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Runner Builder</title>
+<script>
+  (function(){ try{ var s=localStorage.getItem('idea-runner:theme')||'system'; var d=s==='dark'||(s==='system'&&matchMedia('(prefers-color-scheme: dark)').matches); document.documentElement.setAttribute('data-theme', d?'dark':'light'); }catch(e){} })();
+</script>
+<style>
+  :root{ --bg:#f6f7f9; --surface:#fff; --surface-2:#f1f3f6; --border:#e3e6ec; --border-2:#d4d8e0; --text:#1c2230; --text-soft:#51596b; --text-faint:#828aa0; --accent:#0e7490; --accent-soft:#e6f4f7; --accent-line:#bfe3ea; --ok:#15803d; --err:#b42318; --font:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace; }
+  [data-theme="dark"]{ --bg:#0a0f1c; --surface:#131a2b; --surface-2:#1b2438; --border:#283149; --border-2:#36415d; --text:#eef1f7; --text-soft:#aab3c7; --text-faint:#76819a; --accent:#22d3ee; --accent-soft:rgba(34,211,238,.12); --accent-line:rgba(34,211,238,.30); --ok:#4ade80; --err:#f87171; }
+  *{ box-sizing:border-box; }
+  html,body{ height:100%; }
+  body{ margin:0; font-family:var(--font); color:var(--text); background:var(--bg); -webkit-font-smoothing:antialiased; display:flex; flex-direction:column; height:100vh; }
+  header{ display:flex; align-items:center; gap:14px; padding:12px 18px; border-bottom:1px solid var(--border); background:var(--surface); flex:none; }
+  .brand{ display:flex; align-items:center; gap:10px; }
+  .mark{ width:30px; height:30px; border-radius:8px; border:1.5px solid var(--border-2); color:var(--text); display:grid; place-items:center; font-weight:700; font-size:14px; }
+  .brand h1{ font-size:15px; margin:0; font-weight:700; }
+  .brand p{ font-size:12px; margin:0; color:var(--text-faint); }
+  .spacer{ flex:1; }
+  .toolbar{ display:flex; align-items:center; gap:8px; padding:10px 18px; border-bottom:1px solid var(--border); background:var(--surface); flex:none; flex-wrap:wrap; }
+  select,.btn{ font-family:inherit; font-size:13px; font-weight:600; color:var(--text); background:var(--surface); border:1px solid var(--border-2); border-radius:9px; padding:8px 12px; cursor:pointer; transition:all .15s ease; }
+  select:hover,.btn:hover{ border-color:var(--accent); color:var(--accent); }
+  .btn:focus-visible,select:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
+  .btn.primary{ background:var(--accent); color:#fff; border-color:var(--accent); }
+  [data-theme="dark"] .btn.primary{ background:#0e7490; border-color:#0e7490; color:#fff; }
+  .btn.primary:hover{ filter:brightness(1.07); color:#fff; }
+  .iconbtn{ width:36px; height:36px; padding:0; display:grid; place-items:center; }
+  .iconbtn svg{ width:18px; height:18px; }
+  main{ flex:1; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); min-height:0; }
+  .pane{ display:flex; flex-direction:column; min-width:0; min-height:0; }
+  .pane.left{ border-right:1px solid var(--border); }
+  .pane-label{ font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--text-faint); padding:7px 12px 7px 16px; border-bottom:1px solid var(--border); background:var(--surface-2); flex:none; display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  #src{ flex:1; width:100%; border:0; resize:none; padding:16px; font-family:var(--mono); font-size:12.5px; line-height:1.6; color:var(--text); background:var(--bg); outline:none; tab-size:2; }
+  #err{ display:none; padding:9px 16px; font-size:12.5px; font-family:var(--mono); color:#fff; background:var(--err); flex:none; white-space:pre-wrap; }
+  #err.show{ display:block; }
+  #preview{ flex:1; width:100%; border:0; background:var(--surface); }
+  #toast{ position:fixed; left:50%; bottom:24px; transform:translate(-50%,16px); background:var(--text); color:var(--bg); padding:10px 18px; border-radius:10px; font-size:13px; font-weight:600; box-shadow:0 10px 30px -12px rgba(20,28,48,.4); opacity:0; pointer-events:none; transition:all .25s ease; z-index:10; max-width:90vw; text-align:center; }
+  #toast.show{ opacity:1; transform:translate(-50%,0); }
+  .view{ flex:1; min-height:0; overflow:auto; }
+  .tabs{ display:flex; gap:4px; }
+  .tab{ font:inherit; font-size:11px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; padding:4px 10px; border-radius:7px; border:1px solid transparent; background:transparent; color:var(--text-faint); cursor:pointer; }
+  .tab.active{ background:var(--surface); border-color:var(--border-2); color:var(--text); }
+  .tab:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
+  #visual{ padding:14px; }
+  .vcard{ border:1px solid var(--border); border-radius:11px; background:var(--surface); margin-bottom:12px; }
+  .vcard.step{ background:var(--surface-2); margin:10px 0; }
+  .vcard.block{ background:var(--surface); }
+  .vcard-head{ display:flex; align-items:center; gap:8px; padding:8px 10px 8px 12px; border-bottom:1px solid var(--border); }
+  .vcard-head .lbl{ font-size:10.5px; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--text-faint); flex:1; }
+  .vbody{ padding:10px 12px; }
+  .vf{ margin:8px 0; }
+  .vf label{ display:block; font-size:11.5px; font-weight:600; color:var(--text-soft); margin-bottom:4px; }
+  .vf input[type=text],.vf textarea,.vcard-head select{ width:100%; font:inherit; font-size:13px; color:var(--text); background:var(--bg); border:1px solid var(--border-2); border-radius:8px; padding:7px 10px; }
+  .vf textarea{ min-height:58px; resize:vertical; font-family:var(--mono); font-size:12px; line-height:1.5; }
+  .vf input:focus,.vf textarea:focus,.vcard-head select:focus{ outline:none; border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft); }
+  .vcheck{ display:flex; align-items:center; gap:8px; font-size:13px; color:var(--text-soft); cursor:pointer; }
+  .vcheck input{ width:16px; height:16px; accent-color:var(--accent); }
+  .vrow{ display:flex; gap:10px; }
+  .vrow .vf{ flex:1; min-width:0; }
+  .vctl{ display:flex; gap:4px; flex:none; }
+  .vbtn{ width:26px; height:26px; display:grid; place-items:center; border:1px solid var(--border-2); background:var(--surface); border-radius:7px; cursor:pointer; color:var(--text-soft); padding:0; }
+  .vbtn:hover{ border-color:var(--accent); color:var(--accent); }
+  .vbtn:focus-visible{ outline:2px solid var(--accent); outline-offset:1px; }
+  .vbtn svg{ width:13px; height:13px; }
+  .vcard-head select.btype{ width:auto; font-weight:600; font-size:12px; padding:5px 8px; }
+  .vadd{ font:inherit; font-size:12.5px; font-weight:600; color:var(--accent); background:transparent; border:1px dashed var(--accent-line); border-radius:8px; padding:7px 11px; cursor:pointer; }
+  .vadd:hover{ background:var(--accent-soft); }
+  .vadd:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
+  .addrow{ display:flex; gap:8px; align-items:center; margin-top:8px; }
+  .addrow select{ font:inherit; font-size:12.5px; padding:6px 8px; border-radius:8px; border:1px solid var(--border-2); background:var(--surface); color:var(--text); }
+  [hidden]{ display:none !important; }
+  /* custom dropdown chevron with breathing room */
+  .toolbar select, .addrow select, .vcard-head select.btype{
+    appearance:none; -webkit-appearance:none; -moz-appearance:none;
+    background-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='12'%20height='12'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='%2351596b'%20stroke-width='2.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpolyline%20points='6%209%2012%2015%2018%209'/%3E%3C/svg%3E");
+    background-repeat:no-repeat; background-position:right 11px center; background-size:11px; padding-right:32px;
+  }
+  [data-theme="dark"] .toolbar select, [data-theme="dark"] .addrow select, [data-theme="dark"] .vcard-head select.btype{
+    background-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='12'%20height='12'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='%23aab3c7'%20stroke-width='2.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpolyline%20points='6%209%2012%2015%2018%209'/%3E%3C/svg%3E");
+  }
+  [data-tip]{ position:relative; }
+  [data-tip]:hover::after,[data-tip]:focus-visible::after{ content:attr(data-tip); position:absolute; top:calc(100% + 8px); left:50%; transform:translateX(-50%); background:var(--text); color:var(--bg); font-size:11.5px; font-weight:500; line-height:1.4; padding:6px 9px; border-radius:7px; width:max-content; max-width:210px; box-shadow:0 8px 22px -10px rgba(20,28,48,.4); z-index:40; pointer-events:none; }
+  [data-tip].tip-right:hover::after,[data-tip].tip-right:focus-visible::after{ left:auto; right:0; transform:none; }
+  dialog#help{ border:1px solid var(--border); border-radius:16px; padding:0; max-width:560px; width:92vw; background:var(--surface); color:var(--text); box-shadow:0 30px 80px -30px rgba(0,0,0,.55); }
+  dialog#help::backdrop{ background:rgba(10,16,28,.5); }
+  .dlg{ padding:22px 24px 18px; }
+  .dlg-head{ display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:4px; }
+  .dlg h3{ margin:0; font-size:18px; letter-spacing:-.01em; }
+  .dlg h4{ margin:18px 0 6px; font-size:11.5px; text-transform:uppercase; letter-spacing:.05em; color:var(--text-faint); }
+  .dlg p{ margin:8px 0; font-size:14px; color:var(--text-soft); line-height:1.6; }
+  .dlg ol,.dlg ul{ margin:8px 0; padding-left:20px; font-size:14px; color:var(--text-soft); line-height:1.7; }
+  .dlg b{ color:var(--text); }
+  .dlg code{ font-family:var(--mono); font-size:12.5px; background:var(--surface-2); border:1px solid var(--border); padding:1px 5px; border-radius:5px; color:var(--text); }
+  .dlg .muted{ font-size:13px; color:var(--text-faint); }
+  .dlg-foot{ display:flex; justify-content:flex-end; gap:10px; margin-top:18px; padding-top:14px; border-top:1px solid var(--border); }
+  @media (max-width:760px){ main{ grid-template-columns:1fr; grid-template-rows:1fr 1fr; } .pane.left{ border-right:0; border-bottom:1px solid var(--border); } }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="mark">R</div>
+    <div><h1>Runner Builder</h1><p>Edit a guide &middot; preview &middot; download a standalone runner</p></div>
+  </div>
+  <div class="spacer"></div>
+  <button class="btn iconbtn tip-right" id="btn-help" data-tip="How this works" title="How this works" aria-label="How this works"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></button>
+  <button class="btn iconbtn" id="btn-theme" title="Toggle theme" aria-label="Toggle theme">
+    <svg id="ico-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+    <svg id="ico-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+  </button>
+</header>
+<div class="toolbar">
+  <select id="example" aria-label="Load an example">
+    <option value="validate">Example: Validate an idea</option>
+    <option value="onboarding">Example: Crew onboarding</option>
+    <option value="blank">Blank starter</option>
+  </select>
+  <button class="btn" id="btn-format" data-tip="Tidy and re-indent the JSON">Format JSON</button>
+  <button class="btn" id="btn-prompt" data-tip="Copy a schema prompt for any LLM, then paste its JSON back here">Copy AI prompt</button>
+  <div class="spacer"></div>
+  <button class="btn primary tip-right" id="btn-download" data-tip="Save a finished, standalone .html runner">Download runner &#8595;</button>
+</div>
+<main>
+  <div class="pane left">
+    <div class="pane-label"><span>Guide</span><span class="tabs"><button class="tab active" data-view="visual" type="button">Visual</button><button class="tab" data-view="json" type="button">JSON</button></span></div>
+    <div id="visual" class="view"></div>
+    <textarea id="src" class="view" spellcheck="false" autocomplete="off" hidden></textarea>
+    <div id="err"></div>
+  </div>
+  <div class="pane">
+    <div class="pane-label">Live preview</div>
+    <iframe id="preview" sandbox="allow-scripts" title="Runner preview"></iframe>
+  </div>
+</main>
+<dialog id="help">
+  <div class="dlg">
+    <div class="dlg-head">
+      <h3>How this works</h3>
+      <button class="btn iconbtn" id="help-close" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+    </div>
+    <p>This builder turns a <b>guide</b> (the JSON on the left) into a finished, standalone checklist <b>runner</b> &mdash; one HTML file that works offline, saves progress in the browser, and exports to JSON.</p>
+    <ol>
+      <li><b>Start</b> from an example or the blank starter (the dropdown).</li>
+      <li><b>Edit the JSON.</b> The preview on the right updates as you type.</li>
+      <li><b>Download runner</b> &mdash; you get a self-contained <code>.html</code> named after the guide's id.</li>
+    </ol>
+    <h4>Copy AI prompt</h4>
+    <p>Copies a prompt describing the exact guide format to your clipboard. Paste it into Claude or any LLM, replace the &ldquo;Topic:&rdquo; line with what you want (e.g. <i>&ldquo;a Coolify deploy runbook for a Nuxt app&rdquo;</i>), and it returns JSON you paste straight into the editor. Nothing is sent anywhere &mdash; it&rsquo;s just a clipboard copy; you bring your own LLM.</p>
+    <p class="muted">Tip: ask the LLM to &ldquo;output only JSON, no code fences,&rdquo; and delete any fence lines before pasting.</p>
+    <h4>Block types</h4>
+    <p class="muted"><code>check</code>, <code>task</code> (checkbox + button), <code>action</code> (button), <code>field</code> (saved &amp; exported), <code>note</code>, <code>link</code>, <code>prompt</code>, <code>code</code>. Only <b>check</b> and <b>task</b> count toward progress.</p>
+    <div class="dlg-foot">
+      <button class="btn" id="help-copy">Copy AI prompt</button>
+      <button class="btn primary" id="help-ok">Got it</button>
+    </div>
+  </div>
+</dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script type="text/plain" id="tpl"><!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Onboarding Runner — Crew / Artiste Joining Pack</title>
+
+<!-- ============================================================
+     ONBOARDING RUNNER  ·  same engine as Idea Runner, more blocks
+     ------------------------------------------------------------
+     BLOCK TYPES inside a step's `blocks` array:
+       { type:"check",  text }                      → checkbox (counts toward progress)
+       { type:"task",   text, action?:{text,url} }  → checkbox + optional "Open ↗" button (counts)
+       { type:"action", text, url }                 → standalone prominent CTA button (does NOT count)
+       { type:"field",  label, placeholder?, multiline? } → text input, saved + included in export
+       { type:"note",   title?, text }              → callout / tip
+       { type:"link",   text, url }                 → external info link
+       { type:"prompt", title?, text }              → copyable prompt (still here; AI runner stays valid)
+       { type:"code",   title?, lang?, text }       → copyable code block
+
+     STEP options:  { title, optional?:bool, time?:"10 min", owner?:"Crew", blocks:[...] }
+
+     Placeholder links use url:"#" — they render but show a reminder when clicked.
+     Swap them for your real form URLs (Crew Compliance, DocuSign, travel portal…).
+
+     STATE (checks + field values) lives in localStorage, namespaced by GUIDE.id.
+     Nothing leaves the file. Export the JSON to submit / back up / move.
+     ============================================================ -->
+
+<script>
+  (function () {
+    try {
+      var saved = localStorage.getItem('idea-runner:theme') || 'system';
+      var dark = saved === 'dark' || (saved === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    } catch (e) {}
+  })();
+<\/script>
+
+<style>
+  :root {
+    --bg:#f6f7f9; --surface:#ffffff; --surface-2:#f1f3f6; --border:#e3e6ec; --border-2:#d4d8e0;
+    --text:#1c2230; --text-soft:#51596b; --text-faint:#828aa0;
+    --accent:#0e7490; --accent-2:#0891b2; --accent-soft:#e6f4f7; --accent-line:#bfe3ea;
+    --ok:#15803d; --ok-soft:#e9f6ee; --warn:#b45309; --btn:#0e7490;
+    --code-bg:#0f1626; --code-text:#e6e9f2;
+    --shadow:none;
+    --radius:14px; --maxw:820px;
+    --font:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
+  }
+  [data-theme="dark"] {
+    --bg:#0a0f1c; --surface:#131a2b; --surface-2:#1b2438; --border:#283149; --border-2:#36415d;
+    --text:#eef1f7; --text-soft:#aab3c7; --text-faint:#76819a;
+    --accent:#22d3ee; --accent-2:#67e8f9; --accent-soft:rgba(34,211,238,.12); --accent-line:rgba(34,211,238,.30);
+    --ok:#4ade80; --ok-soft:rgba(34,197,94,.12); --warn:#fbbf24; --btn:#0e7490;
+    --code-bg:#060a14; --code-text:#e6e9f2;
+    --shadow:none;
+  }
+
+  * { box-sizing:border-box; }
+  html { scroll-behavior:smooth; scroll-padding-top:130px; }
+  body { margin:0; font-family:var(--font); color:var(--text); background:var(--bg); line-height:1.6; -webkit-font-smoothing:antialiased; transition:background .25s ease,color .25s ease; }
+  [data-theme="dark"] body {
+    background-image:radial-gradient(ellipse 80% 50% at 50% -5%, rgba(148,163,184,.05), transparent 60%);
+    background-attachment:fixed;
+  }
+  a { color:var(--accent); }
+
+  header { position:sticky; top:0; z-index:20; background:color-mix(in srgb, var(--surface) 88%, transparent); backdrop-filter:saturate(1.4) blur(10px); border-bottom:1px solid var(--border); }
+  .header-inner { max-width:var(--maxw); margin:0 auto; padding:14px 22px; display:flex; align-items:center; gap:16px; }
+  .brand { display:flex; align-items:center; gap:10px; min-width:0; }
+  .brand .dot { width:30px; height:30px; border-radius:8px; flex:none; background:transparent; border:1.5px solid var(--border-2); color:var(--text); display:grid; place-items:center; font-weight:700; font-size:14px; }
+  .brand .dot svg { width:16px; height:16px; }
+  .brand h1 { font-size:15px; margin:0; font-weight:700; letter-spacing:-.01em; white-space:nowrap; }
+  .brand .sub { font-size:12px; color:var(--text-faint); margin:0; }
+  .header-spacer { flex:1; }
+
+  .iconbtn { appearance:none; border:1px solid var(--border-2); background:var(--surface); color:var(--text-soft); width:38px; height:38px; border-radius:10px; cursor:pointer; display:grid; place-items:center; flex:none; transition:all .18s ease; }
+  .iconbtn:hover { color:var(--text); border-color:var(--accent); }
+  .iconbtn:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  .iconbtn svg { width:18px; height:18px; }
+
+  .progress-wrap { max-width:var(--maxw); margin:0 auto; padding:0 22px 12px; }
+  .progress-meta { display:flex; justify-content:space-between; font-size:12.5px; color:var(--text-soft); margin-bottom:6px; }
+  .progress-meta strong { color:var(--text); font-variant-numeric:tabular-nums; }
+  .bar { height:7px; background:var(--surface-2); border-radius:99px; overflow:hidden; border:1px solid var(--border); }
+  .bar > span { display:block; height:100%; width:0; background:var(--accent); border-radius:99px; transition:width .4s cubic-bezier(.4,0,.2,1); }
+
+  main { max-width:var(--maxw); margin:0 auto; padding:34px 22px 120px; }
+  .intro h2 { font-size:27px; letter-spacing:-.02em; margin:0 0 8px; }
+  .intro p { color:var(--text-soft); margin:0 0 16px; font-size:16px; max-width:64ch; }
+  .banner { display:flex; gap:11px; padding:12px 15px; margin:0 0 20px; border-radius:12px; background:var(--accent-soft); border:1px solid var(--accent-line); font-size:13.5px; color:var(--text-soft); }
+  .banner svg { flex:none; width:18px; height:18px; margin-top:1px; color:var(--accent); }
+  .banner b { color:var(--text); }
+
+  .list-controls { display:flex; justify-content:flex-end; margin:0 2px 14px; }
+  .text-btn { appearance:none; cursor:pointer; font-family:inherit; font-size:13px; font-weight:600; color:var(--text-soft); background:var(--surface); border:1px solid var(--border-2); padding:7px 13px; border-radius:9px; display:inline-flex; align-items:center; gap:7px; transition:all .16s ease; }
+  .text-btn:hover { color:var(--accent); border-color:var(--accent); }
+  .text-btn:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  .text-btn svg { width:15px; height:15px; transition:transform .25s ease; }
+  .text-btn.expanded svg { transform:rotate(180deg); }
+
+  .phase { margin-bottom:16px; border:1px solid var(--border); border-radius:var(--radius); background:var(--surface); box-shadow:var(--shadow); overflow:hidden; }
+  .phase-head { width:100%; text-align:left; appearance:none; cursor:pointer; background:transparent; border:0; color:inherit; font-family:inherit; display:flex; align-items:center; gap:14px; padding:18px 20px; }
+  .phase-head:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
+  .phase-num { flex:none; width:30px; height:30px; border-radius:9px; background:var(--accent-soft); color:var(--accent); border:1px solid var(--accent-line); display:grid; place-items:center; font-weight:700; font-size:14px; }
+  .phase.done .phase-num { background:var(--ok-soft); color:var(--ok); border-color:transparent; }
+  .phase-title { flex:1; min-width:0; }
+  .phase-title b { display:block; font-size:16.5px; letter-spacing:-.01em; }
+  .phase-title span { font-size:13px; color:var(--text-faint); }
+  .phase-count { font-size:12px; color:var(--text-soft); font-variant-numeric:tabular-nums; background:var(--surface-2); border:1px solid var(--border); padding:3px 9px; border-radius:99px; }
+  .chev { flex:none; color:var(--text-faint); transition:transform .25s ease; }
+  .phase.collapsed .chev { transform:rotate(-90deg); }
+  .phase-body { padding:2px 20px 8px; }
+  .phase.collapsed .phase-body { display:none; }
+
+  .step { padding:18px 0; border-top:1px solid var(--border); }
+  .step:first-child { border-top:0; }
+  .step-head { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin:0 0 12px; }
+  .step-title { font-size:14.5px; font-weight:650; letter-spacing:-.01em; margin:0; }
+  .badge { font-size:10.5px; font-weight:650; letter-spacing:.03em; text-transform:uppercase; padding:2px 8px; border-radius:99px; display:inline-flex; align-items:center; gap:4px; border:1px solid var(--border); color:var(--text-faint); background:var(--surface-2); }
+  .badge svg { width:11px; height:11px; }
+  .badge.optional { color:var(--warn); border-color:transparent; background:color-mix(in srgb,var(--warn) 14%, transparent); }
+
+  .check { display:flex; align-items:flex-start; gap:11px; padding:7px 0; cursor:pointer; }
+  .check input { position:absolute; opacity:0; width:0; height:0; }
+  .box { flex:none; width:21px; height:21px; margin-top:1px; border-radius:6px; border:2px solid var(--border-2); background:var(--surface); display:grid; place-items:center; transition:all .15s ease; }
+  .box svg { width:13px; height:13px; color:#fff; opacity:0; transform:scale(.5); transition:all .15s ease; }
+  .check:hover .box { border-color:var(--accent); }
+  .check input:focus-visible + .box { outline:2px solid var(--accent); outline-offset:2px; }
+  .check input:checked + .box { background:var(--accent); border-color:var(--accent); }
+  .check input:checked + .box svg { opacity:1; transform:scale(1); }
+  .check-text { font-size:15px; color:var(--text); transition:color .15s ease; }
+  .check input:checked ~ .check-text { color:var(--text-faint); text-decoration:line-through; text-decoration-color:var(--border-2); }
+
+  /* task = check on the left, action button on the right */
+  .task { display:flex; align-items:center; gap:12px; padding:5px 0; }
+  .task .check { flex:1; min-width:0; padding:5px 0; }
+
+  .btn-action { appearance:none; cursor:pointer; text-decoration:none; font-family:inherit; font-weight:600; font-size:13px; display:inline-flex; align-items:center; gap:7px; padding:8px 14px; border-radius:10px; border:1px solid var(--btn); color:#fff; background:var(--btn); white-space:nowrap; transition:filter .15s ease, transform .05s ease; }
+  .btn-action:hover { filter:brightness(1.07); }
+  .btn-action:active { transform:translateY(1px); }
+  .btn-action:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  .btn-action svg { width:14px; height:14px; }
+  .btn-action.placeholder { background:var(--surface-2); color:var(--accent); border-style:dashed; box-shadow:none; }
+  .btn-action.block { display:inline-flex; margin:8px 0; }
+
+  /* field = labelled input, persisted */
+  .field { margin:10px 0; }
+  .field label { display:block; font-size:12.5px; font-weight:600; color:var(--text-soft); margin-bottom:5px; }
+  .field input, .field textarea { width:100%; font-family:inherit; font-size:14.5px; color:var(--text); background:var(--surface); border:1px solid var(--border-2); border-radius:10px; padding:9px 12px; transition:border-color .15s ease, box-shadow .15s ease; }
+  .field textarea { min-height:74px; resize:vertical; }
+  .field input:focus, .field textarea:focus { outline:none; border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft); }
+  .field input::placeholder, .field textarea::placeholder { color:var(--text-faint); }
+  .field.filled input, .field.filled textarea { border-color:var(--accent-line); }
+
+  .card { position:relative; border-radius:11px; margin:12px 0; border:1px solid var(--border); overflow:hidden; }
+  .card-head { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 12px; font-size:12px; font-weight:600; }
+  .card-head .tag { display:inline-flex; align-items:center; gap:6px; text-transform:uppercase; letter-spacing:.04em; font-size:10.5px; }
+  .card-head .tag svg { width:13px; height:13px; }
+  .prompt { background:var(--accent-soft); border-color:var(--accent-line); }
+  .prompt .card-head { color:var(--accent); }
+  .prompt .body { padding:0 14px 14px; font-size:14.5px; color:var(--text); white-space:pre-wrap; }
+  .code .card-head { background:#1c2538; color:#aeb8d0; border-bottom:1px solid rgba(255,255,255,.06); }
+  .code pre { margin:0; background:var(--code-bg); color:var(--code-text); padding:14px; overflow-x:auto; font-family:var(--mono); font-size:13px; line-height:1.55; }
+  .copy-btn { appearance:none; cursor:pointer; font-family:inherit; font-weight:600; font-size:11.5px; border:1px solid currentColor; background:transparent; color:inherit; padding:4px 10px; border-radius:7px; display:inline-flex; align-items:center; gap:5px; opacity:.85; transition:all .15s ease; }
+  .copy-btn:hover { opacity:1; }
+  .copy-btn:focus-visible { outline:2px solid currentColor; outline-offset:2px; }
+  .copy-btn svg { width:13px; height:13px; }
+  .copy-btn.copied { color:var(--ok); border-color:var(--ok); }
+
+  .note { display:flex; gap:11px; padding:12px 14px; margin:12px 0; border-radius:11px; background:var(--surface-2); border:1px solid var(--border); font-size:14px; color:var(--text-soft); }
+  .note svg { flex:none; width:17px; height:17px; margin-top:2px; color:var(--accent); }
+  .note b { color:var(--text); display:block; margin-bottom:2px; font-size:13.5px; }
+  .linkrow { margin:10px 0; }
+  .linkrow a { display:inline-flex; align-items:center; gap:7px; font-size:14px; font-weight:550; text-decoration:none; border-bottom:1px solid var(--accent-line); padding-bottom:1px; }
+  .linkrow a:hover { border-color:var(--accent); }
+  .linkrow svg { width:14px; height:14px; }
+
+  footer { max-width:var(--maxw); margin:0 auto; padding:0 22px 60px; color:var(--text-faint); font-size:12.5px; text-align:center; }
+
+  #toast { position:fixed; left:50%; bottom:26px; transform:translate(-50%,20px); background:var(--text); color:var(--bg); padding:10px 18px; border-radius:10px; font-size:13.5px; font-weight:550; box-shadow:0 10px 30px -12px rgba(20,28,48,.35); opacity:0; pointer-events:none; transition:all .25s ease; z-index:50; max-width:88vw; text-align:center; }
+  #toast.show { opacity:1; transform:translate(-50%,0); }
+  input[type="file"] { display:none; }
+
+  @media print {
+    :root { --bg:#fff; --surface:#fff; --shadow:none; }
+    header { position:static; backdrop-filter:none; }
+    .iconbtn, .copy-btn, .chev, .progress-wrap, .list-controls { display:none !important; }
+    .phase, .phase.collapsed .phase-body { box-shadow:none; break-inside:avoid; }
+    .phase.collapsed .phase-body { display:block; }
+    .btn-action { color:#0e7490 !important; background:none !important; border:1px solid #0e7490; box-shadow:none; }
+    .prompt .body, .code pre { white-space:pre-wrap; word-break:break-word; }
+    a[href]:not(.btn-action)::after { content:" (" attr(href) ")"; font-size:10px; color:#555; }
+    main { padding-top:10px; }
+  }
+  @media (max-width:560px) {
+    .brand .sub { display:none; }
+    main { padding:24px 16px 100px; }
+    .header-inner, .progress-wrap, footer { padding-left:16px; padding-right:16px; }
+    .task { flex-wrap:wrap; }
+    .btn-action { width:100%; justify-content:center; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div class="brand">
+      <div class="dot" id="brand-dot"></div>
+      <div>
+        <h1 id="brand-title">Onboarding Runner</h1>
+        <p class="sub" id="brand-sub">Joining pack</p>
+      </div>
+    </div>
+    <div class="header-spacer"></div>
+    <button class="iconbtn" id="btn-print" title="Print / Save as PDF" aria-label="Print or save as PDF"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg></button>
+    <button class="iconbtn" id="btn-export" title="Export progress (JSON)" aria-label="Export progress"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
+    <button class="iconbtn" id="btn-import" title="Import progress (JSON)" aria-label="Import progress"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></button>
+    <input type="file" id="file-import" accept="application/json,.json">
+    <button class="iconbtn" id="btn-reset" title="Reset progress" aria-label="Reset progress"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg></button>
+    <button class="iconbtn" id="btn-theme" title="Toggle theme" aria-label="Toggle light or dark theme">
+      <svg id="ico-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      <svg id="ico-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+    </button>
+  </div>
+  <div class="progress-wrap">
+    <div class="progress-meta"><span id="progress-label">Loading…</span><strong id="progress-pct">0%</strong></div>
+    <div class="bar"><span id="progress-fill"></span></div>
+  </div>
+</header>
+
+<main>
+  <div class="intro">
+    <h2 id="guide-title"></h2>
+    <p id="guide-desc"></p>
+    <div class="banner">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+      <div><b>This is a template.</b> Buttons marked with a dashed border are placeholders — swap them for your real form URLs. Document requirements vary by cruise line, vessel flag, and role; always confirm with the operator. This is not legal or compliance advice.</div>
+    </div>
+  </div>
+  <div class="list-controls">
+    <button class="text-btn" id="btn-toggle-all" type="button" aria-expanded="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+      <span>Expand all</span>
+    </button>
+  </div>
+  <div id="phases"></div>
+</main>
+
+<footer><span id="footer-note"></span> · Progress &amp; details are saved only in this browser. Export the JSON to submit or back up.</footer>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<!-- ============================================================ GUIDE DATA ============================================================ -->
+<script>
+const GUIDE = __GUIDE__;
+<\/script>
+
+<!-- ============================================================ ENGINE (generic) ============================================================ -->
+<script>
+(function () {
+  "use strict";
+  const KEY = "idea-runner:" + GUIDE.id + ":checks";
+  const FKEY = "idea-runner:" + GUIDE.id + ":fields";
+  const $ = (id) => document.getElementById(id);
+
+  const ICO = {
+    check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>',
+    copy:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
+    done:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>',
+    open:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>',
+    prompt:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
+    code:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>',
+    note:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>',
+    link:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>',
+    clock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>',
+    user:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>'
+  };
+
+  let state = {}, fields = {};
+  try { state = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
+  try { fields = JSON.parse(localStorage.getItem(FKEY)) || {}; } catch (e) {}
+  const saveChecks = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} };
+  const saveFields = () => { try { localStorage.setItem(FKEY, JSON.stringify(fields)); } catch (e) {} };
+
+  const cid = (p, s, b) => `p${p}s${s}b${b}`;
+  const COUNTS = (t) => t === "check" || t === "task";
+
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
+
+  function checkboxHTML(id, text, checked) {
+    return `<label class="check"><input type="checkbox" data-cid="${id}" ${checked ? "checked" : ""}>` +
+           `<span class="box">${ICO.check}</span><span class="check-text">${esc(text)}</span></label>`;
+  }
+
+  function actionAnchor(action) {
+    const placeholder = !action.url || action.url === "#";
+    const a = document.createElement("a");
+    a.className = "btn-action" + (placeholder ? " placeholder" : "");
+    a.href = action.url || "#";
+    if (!placeholder) { a.target = "_blank"; a.rel = "noopener noreferrer"; }
+    a.innerHTML = `<span>${esc(action.text)}</span>${ICO.open}`;
+    if (placeholder) a.addEventListener("click", (e) => { e.preventDefault(); toast("Placeholder link — swap in your real form URL in the GUIDE data."); });
+    return a;
+  }
+
+  function renderBlock(block, pi, si, bi) {
+    const id = cid(pi, si, bi);
+    switch (block.type) {
+      case "check": {
+        const wrap = document.createElement("div");
+        wrap.innerHTML = checkboxHTML(id, block.text, !!state[id]);
+        return wrap.firstChild;
+      }
+      case "task": {
+        const row = document.createElement("div");
+        row.className = "task";
+        const lab = document.createElement("div");
+        lab.innerHTML = checkboxHTML(id, block.text, !!state[id]);
+        row.appendChild(lab.firstChild);
+        if (block.action) row.appendChild(actionAnchor(block.action));
+        return row;
+      }
+      case "action": {
+        const a = actionAnchor({ text: block.text, url: block.url });
+        a.classList.add("block");
+        return a;
+      }
+      case "field": {
+        const val = fields[id] || "";
+        const el = document.createElement("div");
+        el.className = "field" + (val ? " filled" : "");
+        const ctrl = block.multiline
+          ? `<textarea data-fid="${id}" placeholder="${esc(block.placeholder || "")}">${esc(val)}</textarea>`
+          : `<input type="text" data-fid="${id}" placeholder="${esc(block.placeholder || "")}" value="${esc(val)}">`;
+        el.innerHTML = `<label>${esc(block.label || "")}</label>${ctrl}`;
+        return el;
+      }
+      case "prompt": {
+        const el = document.createElement("div");
+        el.className = "card prompt";
+        el.innerHTML = `<div class="card-head"><span class="tag">${ICO.prompt}${esc(block.title || "Prompt")}</span>` +
+          `<button class="copy-btn" type="button">${ICO.copy}<span>Copy</span></button></div><div class="body">${esc(block.text)}</div>`;
+        wireCopy(el.querySelector(".copy-btn"), block.text);
+        return el;
+      }
+      case "code": {
+        const el = document.createElement("div");
+        el.className = "card code";
+        el.innerHTML = `<div class="card-head"><span class="tag">${ICO.code}${esc(block.title || block.lang || "Code")}</span>` +
+          `<button class="copy-btn" type="button">${ICO.copy}<span>Copy</span></button></div><pre><code>${esc(block.text)}</code></pre>`;
+        wireCopy(el.querySelector(".copy-btn"), block.text);
+        return el;
+      }
+      case "note": {
+        const el = document.createElement("div");
+        el.className = "note";
+        el.innerHTML = ICO.note + `<div>${block.title ? `<b>${esc(block.title)}</b>` : ""}${esc(block.text)}</div>`;
+        return el;
+      }
+      case "link": {
+        const el = document.createElement("div");
+        el.className = "linkrow";
+        el.innerHTML = `<a href="${esc(block.url)}" target="_blank" rel="noopener noreferrer">${ICO.link}${esc(block.text)}</a>`;
+        return el;
+      }
+      default: return document.createTextNode("");
+    }
+  }
+
+  function wireCopy(btn, text) {
+    btn.addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(text); }
+      catch (e) { const ta = document.createElement("textarea"); ta.value = text; document.body.appendChild(ta); ta.select(); try { document.execCommand("copy"); } catch (_) {} ta.remove(); }
+      btn.classList.add("copied"); btn.querySelector("span").textContent = "Copied";
+      btn.firstChild.replaceWith(mk(ICO.done));
+      setTimeout(() => { btn.classList.remove("copied"); btn.querySelector("span").textContent = "Copy"; btn.firstChild.replaceWith(mk(ICO.copy)); }, 1600);
+    });
+  }
+  function mk(svg) { const s = document.createElement("span"); s.style.display = "contents"; s.innerHTML = svg; return s.firstChild; }
+
+  function checkIdsForPhase(pi) {
+    const ids = [];
+    GUIDE.phases[pi].steps.forEach((step, si) => step.blocks.forEach((b, bi) => { if (COUNTS(b.type)) ids.push(cid(pi, si, bi)); }));
+    return ids;
+  }
+  function allCheckIds() { let ids = []; GUIDE.phases.forEach((_, pi) => { ids = ids.concat(checkIdsForPhase(pi)); }); return ids; }
+
+  function stepMetaHTML(step) {
+    let html = `<p class="step-title">${esc(step.title || "")}</p>`;
+    if (step.optional) html += `<span class="badge optional">Optional</span>`;
+    if (step.time) html += `<span class="badge">${ICO.clock}${esc(step.time)}</span>`;
+    if (step.owner) html += `<span class="badge">${ICO.user}${esc(step.owner)}</span>`;
+    return html;
+  }
+
+  function render() {
+    $("brand-title").textContent = GUIDE.title;
+    $("brand-sub").textContent = GUIDE.subtitle || "Joining pack";
+    $("brand-dot").textContent = GUIDE.mark || (GUIDE.title || "\u2022").trim().charAt(0).toUpperCase();
+    document.title = GUIDE.title + " — Onboarding Runner";
+    $("guide-title").textContent = GUIDE.title;
+    $("guide-desc").textContent = GUIDE.intro || "";
+    $("footer-note").textContent = GUIDE.title;
+
+    const root = $("phases");
+    root.innerHTML = "";
+    GUIDE.phases.forEach((phase, pi) => {
+      const ids = checkIdsForPhase(pi);
+      const wrap = document.createElement("section");
+      wrap.className = "phase collapsed";
+      wrap.dataset.pi = pi;
+      const head = document.createElement("button");
+      head.className = "phase-head";
+      head.setAttribute("aria-expanded", "false");
+      head.innerHTML = `<span class="phase-num" data-num>${pi + 1}</span>` +
+        `<span class="phase-title"><b>${esc(phase.title)}</b>${phase.subtitle ? `<span>${esc(phase.subtitle)}</span>` : ""}</span>` +
+        `<span class="phase-count" data-count></span>` +
+        `<span class="chev"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></span>`;
+      head.addEventListener("click", () => {
+        wrap.classList.toggle("collapsed");
+        head.setAttribute("aria-expanded", String(!wrap.classList.contains("collapsed")));
+        syncToggleAll();
+      });
+      wrap.appendChild(head);
+
+      const body = document.createElement("div");
+      body.className = "phase-body";
+      phase.steps.forEach((step, si) => {
+        const sEl = document.createElement("div");
+        sEl.className = "step";
+        const headRow = document.createElement("div");
+        headRow.className = "step-head";
+        headRow.innerHTML = stepMetaHTML(step);
+        sEl.appendChild(headRow);
+        step.blocks.forEach((b, bi) => sEl.appendChild(renderBlock(b, pi, si, bi)));
+        body.appendChild(sEl);
+      });
+      wrap.appendChild(body);
+      root.appendChild(wrap);
+      updatePhase(wrap, ids);
+    });
+
+    root.addEventListener("change", (e) => {
+      const inp = e.target.closest('input[type="checkbox"]');
+      if (!inp) return;
+      state[inp.dataset.cid] = inp.checked; saveChecks();
+      const wrap = inp.closest(".phase");
+      updatePhase(wrap, checkIdsForPhase(+wrap.dataset.pi));
+      updateProgress();
+    });
+    root.addEventListener("input", (e) => {
+      const f = e.target.closest("[data-fid]");
+      if (!f) return;
+      const v = f.value;
+      if (v) fields[f.dataset.fid] = v; else delete fields[f.dataset.fid];
+      saveFields();
+      f.closest(".field").classList.toggle("filled", !!v);
+    });
+
+    updateProgress();
+  }
+
+  function updatePhase(wrap, ids) {
+    const done = ids.filter((id) => state[id]).length;
+    wrap.querySelector("[data-count]").textContent = ids.length ? `${done}/${ids.length}` : "—";
+    const num = wrap.querySelector("[data-num]");
+    if (ids.length && done === ids.length) { wrap.classList.add("done"); num.innerHTML = ICO.done; }
+    else { wrap.classList.remove("done"); num.textContent = (+wrap.dataset.pi + 1); }
+  }
+
+  function updateProgress() {
+    const ids = allCheckIds();
+    const done = ids.filter((id) => state[id]).length;
+    const pct = ids.length ? Math.round((done / ids.length) * 100) : 0;
+    $("progress-fill").style.width = pct + "%";
+    $("progress-pct").textContent = pct + "%";
+    $("progress-label").textContent = (done === ids.length && ids.length) ? "All steps complete — export your pack." : `${done} of ${ids.length} steps done`;
+  }
+
+  function setAllCollapsed(collapsed) {
+    document.querySelectorAll(".phase").forEach((wrap) => {
+      wrap.classList.toggle("collapsed", collapsed);
+      wrap.querySelector(".phase-head").setAttribute("aria-expanded", String(!collapsed));
+    });
+    syncToggleAll();
+  }
+  function syncToggleAll() {
+    const phases = [...document.querySelectorAll(".phase")];
+    const allOpen = phases.length > 0 && phases.every((p) => !p.classList.contains("collapsed"));
+    const btn = $("btn-toggle-all");
+    btn.classList.toggle("expanded", allOpen);
+    btn.setAttribute("aria-expanded", String(allOpen));
+    btn.querySelector("span").textContent = allOpen ? "Collapse all" : "Expand all";
+  }
+  $("btn-toggle-all").addEventListener("click", () => {
+    const phases = [...document.querySelectorAll(".phase")];
+    const allOpen = phases.length > 0 && phases.every((p) => !p.classList.contains("collapsed"));
+    setAllCollapsed(allOpen);
+  });
+
+  let toastT;
+  function toast(msg) { const el = $("toast"); el.textContent = msg; el.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("show"), 2600); }
+
+  function applyThemeIcon() {
+    const dark = document.documentElement.getAttribute("data-theme") === "dark";
+    $("ico-sun").style.display = dark ? "none" : "block";
+    $("ico-moon").style.display = dark ? "block" : "none";
+  }
+  $("btn-theme").addEventListener("click", () => {
+    const dark = document.documentElement.getAttribute("data-theme") === "dark";
+    const next = dark ? "light" : "dark";
+    document.documentElement.setAttribute("data-theme", next);
+    try { localStorage.setItem("idea-runner:theme", next); } catch (e) {}
+    applyThemeIcon();
+  });
+
+  $("btn-print").addEventListener("click", () => window.print());
+
+  $("btn-export").addEventListener("click", () => {
+    const payload = { guide: GUIDE.id, title: GUIDE.title, exportedAt: new Date().toISOString(), checks: state, fields: fields };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = GUIDE.id + "-pack.json"; a.click();
+    URL.revokeObjectURL(a.href); toast("Pack exported");
+  });
+
+  $("btn-import").addEventListener("click", () => $("file-import").click());
+  $("file-import").addEventListener("change", (e) => {
+    const file = e.target.files[0]; if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const data = JSON.parse(reader.result);
+        state = data.checks || {}; fields = data.fields || {};
+        if (typeof state !== "object" || typeof fields !== "object") throw new Error("bad");
+        saveChecks(); saveFields(); render(); toast("Pack imported");
+      } catch (err) { toast("Could not read that file"); }
+      $("file-import").value = "";
+    };
+    reader.readAsText(file);
+  });
+
+  $("btn-reset").addEventListener("click", () => {
+    if (!confirm("Reset everything — checks and details — for this pack? Export first if you want a backup.")) return;
+    state = {}; fields = {}; saveChecks(); saveFields(); render(); toast("Pack reset");
+  });
+
+  applyThemeIcon();
+  render();
+})();
+<\/script>
+</body>
+</html>
+</script>
+
+<script>
+(function(){
+  "use strict";
+  var $=function(id){return document.getElementById(id);};
+  var EXAMPLES = {"validate":{"id":"validate-product-idea","title":"Validate a Product Idea","subtitle":"Idea → evidence","intro":"A disciplined run from raw idea to a go / pivot / kill decision. Work top to bottom. The aim isn't to fall in love with the idea — it's to find the cheapest evidence that tells you the truth before you build anything.","phases":[{"title":"Frame the idea","subtitle":"Make it falsifiable","steps":[{"title":"Write the idea down in one sentence","blocks":[{"type":"check","text":"State the idea as: \"[Product] helps [who] do [job] so they can [outcome].\""},{"type":"check","text":"Name the single riskiest assumption — the thing that, if false, kills it."},{"type":"check","text":"Write the kill criteria now, before you have any ego invested."},{"type":"note","title":"Why first","text":"If you can't write the kill criteria up front, you'll move the goalposts later to protect the idea. Decide now what evidence would make you walk away."},{"type":"prompt","title":"Sharpen the framing","text":"Act as a skeptical product strategist. Here is my idea: [paste]. Rewrite it as a single sentence in the form \"[Product] helps [who] do [job] so they can [outcome].\" Then list the 3 assumptions it depends on most, ranked by how fatal it would be if each were false. Be blunt."}]}]},{"title":"Customer & problem","subtitle":"Who hurts, and how much","steps":[{"title":"Define exactly who this is for","blocks":[{"type":"check","text":"Name a specific person/segment, not \"everyone\" or \"SMBs\"."},{"type":"check","text":"Describe the problem in the customer's own words, not your solution's."},{"type":"check","text":"Rate the pain: is this a vitamin (nice) or a painkiller (urgent)?"},{"type":"check","text":"Identify what they do today instead — the real competitor is the status quo."}]},{"title":"Find where they already gather","blocks":[{"type":"check","text":"List 3–5 places this audience already congregates (subreddits, Slack/Discord, forums, LinkedIn groups)."},{"type":"check","text":"Find 5 real complaints from real people about this problem."},{"type":"prompt","title":"Locate the audience","text":"My target customer is [who] with the problem [problem]. List the specific online communities, forums, subreddits, and search terms where these people complain about this problem in their own words. For each, tell me what to search for to find existing pain."}]}]},{"title":"Market & competition","subtitle":"Is the lane real and winnable","steps":[{"title":"Map what already exists","blocks":[{"type":"check","text":"List direct competitors and what people praise / complain about (read their reviews)."},{"type":"check","text":"Find the gap: an underserved segment, a hated workflow, or a price point no one owns."},{"type":"check","text":"Sanity-check demand: are people already searching for or paying for a fix?"},{"type":"note","title":"No competitors is a red flag","text":"An empty market usually means no money in it, not that you're first. Some competition proves people will pay."}]}]},{"title":"Talk to people","subtitle":"Evidence beats opinion","steps":[{"title":"Run problem interviews (aim for 5–10)","blocks":[{"type":"check","text":"Ask about their past behaviour, not hypothetical futures."},{"type":"check","text":"Never pitch. If you're talking, you're losing. Listen for the pain."},{"type":"check","text":"Ask what they've already tried and what it cost them (time/money)."},{"type":"check","text":"Capture exact quotes — they become your landing-page copy later."},{"type":"prompt","title":"Interview script","text":"Write me a 20-minute customer problem-interview script (Mom Test style) for [who] about [problem]. Questions must dig into past behaviour and real spending, avoid leading questions, and never pitch my solution. Include 3 gentle follow-up probes for when someone says the problem is \"annoying.\""},{"type":"link","text":"The Mom Test — how to ask without lying to yourself","url":"https://www.momtestbook.com/"}]}]},{"title":"Test demand","subtitle":"Will they actually act","steps":[{"title":"Build the smallest possible signal test","blocks":[{"type":"check","text":"Stand up a one-page landing page with the value prop in the customer's words."},{"type":"check","text":"Add a single clear call to action (waitlist email, pre-order, or \"book a call\")."},{"type":"check","text":"Drive a small amount of real, targeted traffic to it."},{"type":"check","text":"Define your pass bar before launching (e.g. \"≥ X% of visitors give an email\")."},{"type":"note","title":"A signup is weak; payment is strong","text":"Ranked by signal strength: pre-payment > deposit > \"book a call\" > email signup > a like. Push for the strongest signal you can ethically ask for."},{"type":"prompt","title":"Landing copy","text":"Write copy for a one-page validation landing page. Audience: [who]. Problem (in their words): [quotes from interviews]. Value proposition: [one sentence]. Give me: a headline, 3 benefit bullets, one objection-handling line, and a single strong CTA. No fluff, no superlatives."}]}]},{"title":"Decide","subtitle":"Go / pivot / kill","steps":[{"title":"Hold the idea to the criteria you set on day one","blocks":[{"type":"check","text":"Compare the evidence against the kill criteria you wrote in Phase 1."},{"type":"check","text":"Did the riskiest assumption survive contact with reality?"},{"type":"check","text":"Pick one honestly: GO (build the MVP), PIVOT (change one variable, re-test), or KILL (free yourself for the next idea)."},{"type":"note","title":"Killing is winning","text":"A fast, cheap kill is a success — it's the time and money you didn't pour into something the market didn't want. Most ideas should die here. That's the system working."},{"type":"prompt","title":"Devil's advocate review","text":"Here is everything I learned validating [idea]: [paste your notes, interview quotes, and landing-page numbers]. Argue the case for KILLING this idea as forcefully as the evidence allows. Then, only if the evidence genuinely supports it, argue for GO. Tell me which side is stronger and why."}]}]}]},"onboarding":{"id":"crew-onboarding","title":"Crew / Artiste Joining Pack","subtitle":"Zero → ready to sail","intro":"Everything you need to complete before you join the ship, in order. Work through each phase, upload your documents, and fill in your details. When you reach the end, export your pack and send it to the crewing team.","phases":[{"title":"Welcome & your details","subtitle":"Start here","steps":[{"title":"Before you begin","time":"5 min","blocks":[{"type":"note","title":"Welcome aboard","text":"This pack collects your right-to-work documents, seafarer certificates, contract, and travel details. You can stop and come back anytime — your answers are saved on this device. Use Export (top-right) to send everything to crewing when you're done."},{"type":"check","text":"I've read the joining instructions I was sent."},{"type":"field","label":"Full name (exactly as it appears on your passport)","placeholder":"e.g. Maria Isabel Santos Costa"},{"type":"field","label":"Position / role on board","placeholder":"e.g. Production Vocalist"},{"type":"field","label":"Nationality","placeholder":"e.g. Portuguese"}]}]},{"title":"Identity & right to work","subtitle":"Passport, visa, photo","steps":[{"title":"Passport","time":"10 min","blocks":[{"type":"task","text":"Upload a clear colour scan of your passport photo page.","action":{"text":"Open passport upload","url":"#"}},{"type":"check","text":"My passport is valid for at least 18 months beyond my join date."},{"type":"field","label":"Passport number","placeholder":"e.g. PA1234567"},{"type":"field","label":"Passport expiry date","placeholder":"e.g. 2031-04-22"},{"type":"note","text":"Cruise lines typically require at least 18 months' passport validity at the time of joining. If yours is short, renew it before going further."}]},{"title":"Visas","time":"varies","optional":true,"blocks":[{"type":"task","text":"Upload your US C1/D crew visa (if your itinerary touches the United States).","action":{"text":"Open visa upload","url":"#"}},{"type":"link","text":"Official US crewmember (C1/D) visa information","url":"https://travel.state.gov/content/travel/en/us-visas/other-visa-categories/crewmember-visa.html"},{"type":"note","text":"Which visas you need depends on the ship's itinerary and your nationality. Confirm the exact list with the crewing team before booking any appointments."}]},{"title":"Crew ID photo","time":"5 min","blocks":[{"type":"task","text":"Upload a passport-style headshot for your crew ID card.","action":{"text":"Open photo upload","url":"#"}},{"type":"note","title":"Photo guidelines","text":"Plain light background, face centred and clearly lit, no hat or sunglasses, neutral expression. A phone photo against a white wall is usually fine."}]}]},{"title":"Seafarer documents","subtitle":"CDC · STCW · medical","steps":[{"title":"Seaman's Discharge Book / Seafarer's ID","time":"10 min","blocks":[{"type":"task","text":"Upload your discharge book (CDC) or seafarer's identity document.","action":{"text":"Open document upload","url":"#"}},{"type":"link","text":"UK: get a seaman's discharge book or British seaman's card","url":"https://www.gov.uk/get-seamans-discharge-book-or-british-seamans-card"}]},{"title":"STCW Basic Safety Training","time":"10 min","blocks":[{"type":"task","text":"Upload your STCW Basic Safety Training certificate.","action":{"text":"Open certificate upload","url":"#"}},{"type":"note","title":"What's required","text":"STCW Basic Safety Training (the 5-day, MCA-approved course) covers four modules: Personal Survival Techniques, Fire Prevention & Fire Fighting, Elementary First Aid, and Personal Safety & Social Responsibilities. Certificates need revalidating every 5 years — check yours is in date."}]},{"title":"Seafarer medical (ENG1 or equivalent)","time":"5 min","blocks":[{"type":"task","text":"Upload your valid seafarer medical certificate.","action":{"text":"Open medical upload","url":"#"}},{"type":"link","text":"UK: seafarer medical certificates (ENG1) — overview","url":"https://www.gov.uk/seafarer-medical-certificates"},{"type":"note","text":"An ENG1 is valid for up to 2 years. Some cruise lines also require their own pre-employment medical — confirm which applies to you."}]},{"title":"Vaccinations","optional":true,"blocks":[{"type":"task","text":"Upload your Yellow Fever certificate (if the itinerary requires it).","action":{"text":"Open vaccination upload","url":"#"}}]}]},{"title":"Contract & payroll","subtitle":"Sign, bank, next of kin","steps":[{"title":"Sign your crew agreement","time":"15 min","blocks":[{"type":"action","text":"Open & sign your contract","url":"#"},{"type":"check","text":"I have read and signed my crew agreement."}]},{"title":"Payroll & banking","time":"10 min","blocks":[{"type":"field","label":"Bank account holder name","placeholder":"Name on the account"},{"type":"field","label":"Account number / IBAN","placeholder":"e.g. GB29 NWBK 6016 1331 9268 19"},{"type":"task","text":"Submit my banking details through the secure payroll form.","action":{"text":"Open secure payroll form","url":"#"}},{"type":"note","title":"Keep this safe","text":"Never send bank details over email or chat. Only enter them in the operator's secure form. The fields above stay on this device unless you export the pack yourself."}]},{"title":"Emergency contact / next of kin","time":"5 min","blocks":[{"type":"field","label":"Next of kin — full name","placeholder":"e.g. João Costa"},{"type":"field","label":"Next of kin — relationship","placeholder":"e.g. Spouse"},{"type":"field","label":"Next of kin — phone (with country code)","placeholder":"e.g. +351 912 345 678"},{"type":"check","text":"My emergency contact details are complete and correct."}]}]},{"title":"Travel & joining","subtitle":"Flights & port","steps":[{"title":"Flights & joining port","time":"10 min","blocks":[{"type":"task","text":"Confirm the flight details the travel team sent you.","action":{"text":"Open travel portal","url":"#"}},{"type":"field","label":"Join date","placeholder":"e.g. 2026-07-14"},{"type":"field","label":"Joining port","placeholder":"e.g. Southampton"}]},{"title":"What to pack","optional":true,"blocks":[{"type":"check","text":"Stage/performance wear and shoes as briefed."},{"type":"check","text":"Smart uniform pieces (black trousers, white shirt) if requested."},{"type":"check","text":"Universal travel adapter and chargers."},{"type":"check","text":"Any personal medication in original packaging, plus a prescription copy."}]}]},{"title":"Final checks","subtitle":"Submit your pack","steps":[{"title":"Review & send","time":"5 min","blocks":[{"type":"check","text":"Every required document above is uploaded."},{"type":"check","text":"My personal, banking, and next-of-kin details are filled in."},{"type":"note","title":"Send your pack","text":"Tap Export (the ↓ icon, top-right) to download a JSON file of everything you've completed, then email it to the crewing team — or hand the device back if you're filling this in with them."},{"type":"check","text":"I've exported my pack and sent it to crewing."}]}]}]},"blank":{"id":"my-runner","title":"My Runner","subtitle":"new","mark":"R","intro":"Describe what this runner is for.","phases":[{"title":"First phase","steps":[{"title":"First step","blocks":[{"type":"check","text":"A thing to tick off."},{"type":"task","text":"Do something, then open the form.","action":{"text":"Open form","url":"#"}},{"type":"field","label":"Something to capture","placeholder":"type here"},{"type":"note","text":"A helpful tip."}]}]}]}};
+  var model = null;
+  var state = { view: 'visual' };
+  var TYPES = ['check','task','action','field','note','link','prompt','code'];
+  function deepClone(o){ return JSON.parse(JSON.stringify(o)); }
+
+  var AI_PROMPT = [
+    "You are generating data for a self-contained checklist \"runner\". Output ONLY one valid JSON object, no prose.",
+    "",
+    "Shape:",
+    "{",
+    "  \"id\": \"kebab-case-id\",",
+    "  \"title\": \"...\",",
+    "  \"subtitle\": \"short tagline\",",
+    "  \"mark\": \"A\",            // optional single letter or emoji for the logo",
+    "  \"intro\": \"1-2 sentence intro\",",
+    "  \"phases\": [",
+    "    { \"title\": \"Phase name\", \"subtitle\": \"optional\", \"steps\": [",
+    "      { \"title\": \"Step name\", \"time\": \"5 min\", \"optional\": false, \"blocks\": [ /* blocks */ ] }",
+    "    ] }",
+    "  ]",
+    "}",
+    "",
+    "Block types:",
+    "- { \"type\": \"check\", \"text\": \"a thing to tick off\" }",
+    "- { \"type\": \"task\", \"text\": \"do this\", \"action\": { \"text\": \"Open form\", \"url\": \"#\" } }   // checkbox + button",
+    "- { \"type\": \"action\", \"text\": \"Prominent button\", \"url\": \"https://...\" }",
+    "- { \"type\": \"field\", \"label\": \"Label\", \"placeholder\": \"hint\", \"multiline\": false }        // captured + exported",
+    "- { \"type\": \"note\", \"title\": \"optional\", \"text\": \"a tip or warning\" }",
+    "- { \"type\": \"link\", \"text\": \"Link label\", \"url\": \"https://...\" }",
+    "- { \"type\": \"prompt\", \"title\": \"optional\", \"text\": \"a copy-paste AI prompt\" }",
+    "- { \"type\": \"code\", \"title\": \"optional\", \"text\": \"copyable code\" }",
+    "",
+    "Rules: \"check\" and \"task\" items count toward progress. Use \"url\": \"#\" for forms to wire up later. Keep text concise and action-oriented.",
+    "",
+    "Topic: <DESCRIBE YOUR RUNNER HERE>"
+  ].join("\n");
+
+  function getTemplate(){ return $('tpl').textContent.replace(/<\\\/script>/g, '<\/script>'); }
+  function buildHTML(guide){ return getTemplate().replace('__GUIDE__', function(){ return JSON.stringify(guide, null, 2); }); }
+
+  function parseSrc(){ try{ return { ok:true, obj:JSON.parse($('src').value) }; } catch(e){ return { ok:false, err:e.message }; } }
+  function validateGuide(o){
+    if(!o || typeof o!=='object' || Array.isArray(o)) return 'Top level must be a JSON object.';
+    if(!o.title) return 'Missing "title".';
+    if(!Array.isArray(o.phases)) return 'Missing "phases" array.';
+    for(var i=0;i<o.phases.length;i++){ if(!o.phases[i]||!Array.isArray(o.phases[i].steps)) return 'phases['+i+'] needs a "steps" array.'; }
+    return null;
+  }
+  function showError(msg){ var e=$('err'); if(msg){ e.textContent=msg; e.classList.add('show'); } else { e.classList.remove('show'); } }
+
+  var timer;
+  function schedule(){ clearTimeout(timer); timer=setTimeout(updatePreview, 400); }
+  function updatePreview(){
+    var r=parseSrc();
+    if(!r.ok){ showError('JSON error: '+r.err); return; }
+    var v=validateGuide(r.obj);
+    if(v){ showError(v); return; }
+    showError(null);
+    var g=r.obj; if(!g.id) g.id='runner-preview';
+    $('preview').srcdoc=buildHTML(g);
+  }
+  function download(){
+    var r=parseSrc(); if(!r.ok){ showError('Fix JSON before download: '+r.err); return; }
+    var v=validateGuide(r.obj); if(v){ showError(v); return; }
+    var g=r.obj; if(!g.id) g.id='my-runner';
+    var blob=new Blob([buildHTML(g)], { type:'text/html' });
+    var a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=g.id+'.html'; a.click(); URL.revokeObjectURL(a.href);
+    toast('Downloaded '+g.id+'.html');
+  }
+  function format(){ var r=parseSrc(); if(!r.ok){ showError('JSON error: '+r.err); return; } model=r.obj; showError(null); if(state.view==='visual'){ renderAll(); } else { $('src').value=JSON.stringify(clean(model),null,2); updatePreview(); } }
+  function loadExample(key){ model=deepClone(EXAMPLES[key]||EXAMPLES.blank); if(state.view==='visual'){ renderAll(); } else { $('src').value=JSON.stringify(clean(model),null,2); updatePreview(); } }
+  function copyPrompt(){
+    var done=function(){ toast('AI prompt copied - paste into any LLM'); };
+    if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(AI_PROMPT).then(done, fallback); } else { fallback(); }
+    function fallback(){ var ta=document.createElement('textarea'); ta.value=AI_PROMPT; document.body.appendChild(ta); ta.select(); try{ document.execCommand('copy'); done(); }catch(e){ toast('Copy failed'); } ta.remove(); }
+  }
+
+  // ---------- clean (tidy JSON for output) ----------
+  function clean(g){
+    var c=deepClone(g);
+    function pruneStr(o,keys){ keys.forEach(function(k){ if(o[k]===''||o[k]==null) delete o[k]; }); }
+    pruneStr(c,['subtitle','mark','intro']);
+    (c.phases||[]).forEach(function(p){
+      pruneStr(p,['subtitle']);
+      (p.steps||[]).forEach(function(st){
+        pruneStr(st,['time']);
+        if(!st.optional) delete st.optional;
+        (st.blocks||[]).forEach(function(b){
+          if(b.title==='') delete b.title;
+          if(b.placeholder==='') delete b.placeholder;
+          if(b.multiline===false||b.multiline==null) delete b.multiline;
+          if(b.action && !b.action.text) delete b.action;
+        });
+      });
+    });
+    return c;
+  }
+  function defaultBlock(t){
+    switch(t){
+      case 'task':   return { type:'task', text:'', action:{ text:'', url:'#' } };
+      case 'action': return { type:'action', text:'', url:'#' };
+      case 'field':  return { type:'field', label:'', placeholder:'' };
+      case 'note':   return { type:'note', title:'', text:'' };
+      case 'link':   return { type:'link', text:'', url:'' };
+      case 'prompt': return { type:'prompt', title:'', text:'' };
+      case 'code':   return { type:'code', title:'', text:'' };
+      default:       return { type:'check', text:'' };
+    }
+  }
+
+  // ---------- visual form ----------
+  function el(tag,cls){ var e=document.createElement(tag); if(cls) e.className=cls; return e; }
+  function svgBtn(path,title){ var b=el('button','vbtn'); b.type='button'; b.title=title; b.setAttribute('aria-label',title); b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+path+'</svg>'; return b; }
+  function tf(labelText,obj,key,opts){
+    opts=opts||{};
+    var w=el('div','vf'); var l=el('label'); l.textContent=labelText; w.appendChild(l);
+    var i=opts.area?el('textarea'):el('input'); if(!opts.area) i.type='text';
+    if(opts.ph) i.placeholder=opts.ph;
+    i.value=(obj[key]==null?'':obj[key]);
+    i.addEventListener('input',function(){ obj[key]=i.value; syncJSON(); });
+    w.appendChild(i); return w;
+  }
+  function cf(labelText,obj,key){
+    var w=el('label','vf vcheck'); var i=el('input'); i.type='checkbox'; i.checked=!!obj[key];
+    i.addEventListener('change',function(){ obj[key]=i.checked; syncJSON(); });
+    var sp=el('span'); sp.textContent=labelText; w.appendChild(i); w.appendChild(sp); return w;
+  }
+  function itemControls(arr,i){
+    var c=el('div','vctl');
+    var up=svgBtn('<polyline points="18 15 12 9 6 15"/>','Move up');
+    up.addEventListener('click',function(){ if(i>0){ var t=arr[i];arr[i]=arr[i-1];arr[i-1]=t; renderAll(); } });
+    var dn=svgBtn('<polyline points="6 9 12 15 18 9"/>','Move down');
+    dn.addEventListener('click',function(){ if(i<arr.length-1){ var t=arr[i];arr[i]=arr[i+1];arr[i+1]=t; renderAll(); } });
+    var rm=svgBtn('<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>','Remove');
+    rm.addEventListener('click',function(){ arr.splice(i,1); renderAll(); });
+    c.appendChild(up); c.appendChild(dn); c.appendChild(rm); return c;
+  }
+  function blockForm(arr,bi){
+    var block=arr[bi];
+    var bc=el('div','vcard block');
+    var bh=el('div','vcard-head');
+    var sel=el('select'); sel.className='btype';
+    TYPES.forEach(function(t){ var o=el('option'); o.value=t; o.textContent=t; if(t===block.type) o.selected=true; sel.appendChild(o); });
+    sel.addEventListener('change',function(){ arr[bi]=defaultBlock(sel.value); renderAll(); });
+    bh.appendChild(sel);
+    var sp=el('span'); sp.style.flex='1'; bh.appendChild(sp);
+    bh.appendChild(itemControls(arr,bi)); bc.appendChild(bh);
+    var bb=el('div','vbody');
+    if(block.type==='check'){ bb.appendChild(tf('Text',block,'text')); }
+    else if(block.type==='task'){
+      bb.appendChild(tf('Text',block,'text'));
+      if(!block.action) block.action={text:'',url:'#'};
+      var r=el('div','vrow'); r.appendChild(tf('Button label',block.action,'text',{ph:'Open form'})); r.appendChild(tf('Button URL',block.action,'url',{ph:'#'})); bb.appendChild(r);
+    } else if(block.type==='action'){
+      var ra=el('div','vrow'); ra.appendChild(tf('Button label',block,'text')); ra.appendChild(tf('URL',block,'url',{ph:'#'})); bb.appendChild(ra);
+    } else if(block.type==='field'){
+      bb.appendChild(tf('Label',block,'label')); bb.appendChild(tf('Placeholder',block,'placeholder')); bb.appendChild(cf('Multiline',block,'multiline'));
+    } else if(block.type==='note'){
+      bb.appendChild(tf('Title (optional)',block,'title')); bb.appendChild(tf('Text',block,'text',{area:true}));
+    } else if(block.type==='link'){
+      var rl=el('div','vrow'); rl.appendChild(tf('Text',block,'text')); rl.appendChild(tf('URL',block,'url')); bb.appendChild(rl);
+    } else { /* prompt, code */
+      bb.appendChild(tf('Title (optional)',block,'title')); bb.appendChild(tf('Text',block,'text',{area:true}));
+    }
+    bc.appendChild(bb); return bc;
+  }
+  function renderVisual(){
+    var root=$('visual'); root.innerHTML='';
+    var meta=el('div','vcard'); var mh=el('div','vcard-head'); var ml=el('span','lbl'); ml.textContent='Guide'; mh.appendChild(ml); meta.appendChild(mh);
+    var mb=el('div','vbody');
+    mb.appendChild(tf('Title',model,'title'));
+    var r1=el('div','vrow'); r1.appendChild(tf('Subtitle',model,'subtitle')); r1.appendChild(tf('Logo mark',model,'mark',{ph:'letter / emoji'})); mb.appendChild(r1);
+    mb.appendChild(tf('ID (used for the filename)',model,'id',{ph:'kebab-case-id'}));
+    mb.appendChild(tf('Intro',model,'intro',{area:true}));
+    meta.appendChild(mb); root.appendChild(meta);
+
+    if(!Array.isArray(model.phases)) model.phases=[];
+    model.phases.forEach(function(phase,pi){
+      var pc=el('div','vcard phase'); var ph=el('div','vcard-head'); var pl=el('span','lbl'); pl.textContent='Phase '+(pi+1); ph.appendChild(pl); ph.appendChild(itemControls(model.phases,pi)); pc.appendChild(ph);
+      var pb=el('div','vbody');
+      var pr=el('div','vrow'); pr.appendChild(tf('Title',phase,'title')); pr.appendChild(tf('Subtitle',phase,'subtitle')); pb.appendChild(pr);
+      if(!Array.isArray(phase.steps)) phase.steps=[];
+      phase.steps.forEach(function(step,si){
+        var sc=el('div','vcard step'); var sh=el('div','vcard-head'); var sl=el('span','lbl'); sl.textContent='Step '+(si+1); sh.appendChild(sl); sh.appendChild(itemControls(phase.steps,si)); sc.appendChild(sh);
+        var sb=el('div','vbody');
+        var sr=el('div','vrow'); sr.appendChild(tf('Title',step,'title')); sr.appendChild(tf('Time',step,'time',{ph:'e.g. 5 min'})); sb.appendChild(sr);
+        sb.appendChild(cf('Optional step',step,'optional'));
+        if(!Array.isArray(step.blocks)) step.blocks=[];
+        step.blocks.forEach(function(_,bi){ sb.appendChild(blockForm(step.blocks,bi)); });
+        var ar=el('div','addrow'); var asel=el('select'); TYPES.forEach(function(t){ var o=el('option'); o.value=t; o.textContent=t; asel.appendChild(o); });
+        var ab=el('button','vadd'); ab.type='button'; ab.textContent='+ Add block';
+        ab.addEventListener('click',function(){ step.blocks.push(defaultBlock(asel.value)); renderAll(); });
+        ar.appendChild(asel); ar.appendChild(ab); sb.appendChild(ar);
+        sc.appendChild(sb); pb.appendChild(sc);
+      });
+      var addStep=el('button','vadd'); addStep.type='button'; addStep.textContent='+ Add step';
+      addStep.addEventListener('click',function(){ phase.steps.push({ title:'', blocks:[] }); renderAll(); });
+      pb.appendChild(addStep); pc.appendChild(pb); root.appendChild(pc);
+    });
+    var addPhase=el('button','vadd'); addPhase.type='button'; addPhase.textContent='+ Add phase';
+    addPhase.addEventListener('click',function(){ model.phases.push({ title:'', steps:[] }); renderAll(); });
+    root.appendChild(addPhase);
+  }
+  function syncJSON(){ $('src').value=JSON.stringify(clean(model),null,2); updatePreview(); }
+  function renderAll(){ renderVisual(); syncJSON(); }
+  function switchView(v){
+    if(v===state.view) return;
+    if(v==='visual'){
+      var r=parseSrc(); if(!r.ok){ showError('Fix the JSON before switching to Visual: '+r.err); return; }
+      var er=validateGuide(r.obj); if(er){ showError('Fix the guide before switching to Visual: '+er); return; }
+      model=r.obj; showError(null); renderVisual(); $('visual').hidden=false; $('src').hidden=true;
+    } else {
+      syncJSON(); $('visual').hidden=true; $('src').hidden=false;
+    }
+    state.view=v;
+    Array.prototype.forEach.call(document.querySelectorAll('.tab'),function(t){ t.classList.toggle('active', t.dataset.view===v); });
+  }
+
+  var toastT;
+  function toast(m){ var el=$('toast'); el.textContent=m; el.classList.add('show'); clearTimeout(toastT); toastT=setTimeout(function(){ el.classList.remove('show'); }, 2400); }
+
+  function applyThemeIcon(){ var d=document.documentElement.getAttribute('data-theme')==='dark'; $('ico-sun').style.display=d?'none':'block'; $('ico-moon').style.display=d?'block':'none'; }
+  $('btn-theme').addEventListener('click', function(){ var d=document.documentElement.getAttribute('data-theme')==='dark'; var n=d?'light':'dark'; document.documentElement.setAttribute('data-theme', n); try{ localStorage.setItem('idea-runner:theme', n); }catch(e){} applyThemeIcon(); });
+
+  $('example').addEventListener('change', function(e){ loadExample(e.target.value); });
+  $('btn-format').addEventListener('click', format);
+  $('btn-prompt').addEventListener('click', copyPrompt);
+  $('btn-download').addEventListener('click', download);
+  $('src').addEventListener('input', schedule);
+  Array.prototype.forEach.call(document.querySelectorAll('.tab'),function(t){ t.addEventListener('click',function(){ switchView(t.dataset.view); }); });
+
+  var help=$('help');
+  function openHelp(){ if(help.showModal){ try{ help.showModal(); }catch(e){} } else { help.setAttribute('open',''); } }
+  function closeHelp(){ if(help.close){ help.close(); } else { help.removeAttribute('open'); } }
+  $('btn-help').addEventListener('click', openHelp);
+  $('help-close').addEventListener('click', closeHelp);
+  $('help-ok').addEventListener('click', closeHelp);
+  $('help-copy').addEventListener('click', copyPrompt);
+  help.addEventListener('click', function(e){ if(e.target===help) closeHelp(); });
+
+  applyThemeIcon();
+  loadExample('validate');
+})();
+</script>
+</body>
+</html>
